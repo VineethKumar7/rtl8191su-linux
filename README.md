@@ -1,4 +1,73 @@
-# r92su: Realtek RTL8188SU/RTL8191SU/RTL8192SU USB Wi-Fi driver
+# RTL8191SU / RTL8188SU / RTL8192SU USB WiFi driver for new Linux kernels
+
+**Did your old Realtek USB WiFi adapter stop working after a kernel update?**
+Linux removed its driver (`r8712u`) after 6.12. This repository has a driver
+(`r92su`) that works on newer kernels, with an install script.
+
+Made for the **iBall Baton 300M** (`0bda:8172`), but the driver covers 87 USB IDs.
+
+## Is this for my adapter?
+
+Run `lsusb` and look for a Realtek RTL8188SU, RTL8191SU or RTL8192SU, for example:
+
+```
+ID 0bda:8172 Realtek Semiconductor Corp. RTL8191SU 802.11n WLAN Adapter
+```
+
+The full list of IDs is in [`usb.c`](usb.c). You need kernel 6.13 or newer
+(`uname -r`); 6.12 and older can still have `r8712u`.
+
+## Quick install (Debian/Ubuntu)
+
+```sh
+sudo apt install git dkms linux-headers-$(uname -r) linux-firmware
+git clone https://github.com/VineethKumar7/rtl8191su-linux
+cd rtl8191su-linux
+sudo ./install.sh
+```
+
+Then pick your network in the WiFi menu. To undo it: `sudo ./install.sh remove`.
+On Debian the firmware package is called `firmware-realtek`. With Secure Boot
+on, read the note under "Install with DKMS" below first.
+
+## Tested here
+
+One iBall Baton 300M (`0bda:8172`) on Ubuntu, kernel 7.0.0-44, x86_64, 2026-12-22:
+
+| Check | Result |
+|---|---|
+| Load, scan, unload, reload | works, no kernel warnings |
+| WPA2 login, DHCP, HTTPS | works, connected in 6 s |
+| Packet loss | 0 of 100 pings |
+| Upload | 18 Mbit/s (same as the laptop's built-in WiFi) |
+| Download | **7 Mbit/s** (built-in 5 GHz WiFi: 65 Mbit/s) |
+
+Speeds are from a single short run. The slow download is not explained yet.
+**Not tested:** WPA3, long runs, sleep/wake. There is no hotspot (AP) mode.
+
+## If something goes wrong
+
+- Kernel messages: `sudo dmesg | grep -iE "r92su|usb"`
+- `error -71` or `unable to enumerate USB device`: bad USB contact. Plug it in
+  again or try another port.
+- Trouble connecting: options to try are `noht=1` (no 802.11n packet
+  aggregation) and `norxagg=1` (no USB receive bundling). Not tested here:
+  `sudo modprobe -r r92su && sudo modprobe r92su noht=1`
+- Computer freezes: unplug the adapter, reboot, then `sudo ./install.sh remove`.
+
+## Credits
+
+The driver is not mine. Christian Lamparter wrote it
+([chunkeey/rtl8192su](https://github.com/chunkeey/rtl8192su)), and Jorge Szabo
+ported it to current kernels
+([jorgecszabo/rtl8192su](https://github.com/jorgecszabo/rtl8192su)). Their full
+history is kept here. This repository adds one memory fix in `usb.c`, the
+install script, this guide and the test results above, also made with an AI
+assistant.
+
+---
+
+# Notes from the upstream port
 
 An out-of-tree cfg80211 driver for Realtek's RTL8188SU, RTL8191SU and RTL8192SU
 USB Wi-Fi chips (87 USB IDs, see `usb.c`), installable with DKMS. These are
