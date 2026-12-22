@@ -435,7 +435,9 @@ static int r92su_usb_init(struct r92su *r92su)
 				  err);
 
 			usb_unanchor_urb(urb);
-			dev_kfree_skb_any(urb->context);
+			/* RX context is a kmalloc() buffer, not an skb */
+			kfree(urb->context);
+			usb_free_urb(urb);
 			r92su_mark_dead(r92su);
 			break;
 		}
