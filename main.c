@@ -754,12 +754,13 @@ static void r92su_bss_connect_work(struct work_struct *work)
 
 	cfg_bss = r92su->want_connect_bss;
 	join_bss = r92su->connect_result;
+	/* join_bss is freed below in every case: don't leave it dangling */
+	r92su->connect_result = NULL;
 
 	if (!cfg_bss || !join_bss)
 		goto out;
 
 	bss_priv = r92su_get_bss_priv(cfg_bss);
-	r92su->connect_result = NULL;
 
 	if (le32_to_cpu(join_bss->bss.ie_length) < 12)
 		goto report_cfg80211;

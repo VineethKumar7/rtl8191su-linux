@@ -18,17 +18,33 @@ find_iface() {
   done
 }
 
+activate() {   # apply the new settings; try again if the driver was not ready
+  local i
+  for i in 1 2 3; do
+    if nmcli connection up "$1" ifname "$2"; then return 0; fi
+    sleep 5
+  done
+  echo "Settings saved, but $2 did not reconnect. Pick your network in the WiFi menu."
+  exit 1
+}
+
 main_wifi() {
   command -v nmcli >/dev/null || { echo "This needs NetworkManager (nmcli)."; exit 1; }
-  local ifc="" uuid="" i
-  for i in $(seq 1 30); do   # just after an install it may still be connecting
-    ifc=$(find_iface)
-    [ -z "$ifc" ] || uuid=$(nmcli -g GENERAL.CON-UUID device show "$ifc" 2>/dev/null || true)
-    [ -z "$uuid" ] || break
+  local ifc="" uuid="" state="" i
+  # Wait until it is fully connected (state 100). Restarting the connection
+  # while it is still being set up makes the driver fail the WPA handshake,
+  # and NetworkManager then gives up on the network.
+  for i in $(seq 1 45); do
+    ifc=$(find_iface); state=""
+    [ -z "$ifc" ] || state=$(nmcli -g GENERAL.STATE device show "$ifc" 2>/dev/null || true)
+    case "$state" in 100*) break ;; esac
     sleep 1
   done
   [ -n "$ifc" ] || { echo "Adapter not found. Plug it in and try again."; exit 1; }
-  [ -n "$uuid" ] || { echo "$ifc is not connected. Pick your network in the WiFi menu first, then run this again."; exit 1; }
+  case "$state" in
+    100*) uuid=$(nmcli -g GENERAL.CON-UUID device show "$ifc") ;;
+    *) echo "$ifc is not connected. Pick your network in the WiFi menu first, then run this again."; exit 1 ;;
+  esac
 
   if [ "$1" = off ]; then
     nmcli connection modify "$uuid" connection.autoconnect-priority 0 \
@@ -37,7 +53,7 @@ main_wifi() {
       rm -f "$SYSCTL"
       sysctl -q -w net.ipv4.conf.all.arp_ignore=0 net.ipv4.conf.all.arp_announce=0
     fi
-    nmcli connection up "$uuid" ifname "$ifc"
+    activate "$uuid" "$ifc"
     echo "$ifc is no longer preferred."
     return
   fi
@@ -50,7 +66,7 @@ main_wifi() {
   nmcli connection modify "$uuid" connection.interface-name "$ifc" \
     connection.autoconnect yes connection.autoconnect-priority 10 \
     connection.autoconnect-retries 0 ipv4.route-metric 100 ipv6.route-metric 100
-  nmcli connection up "$uuid" ifname "$ifc"
+  activate "$uuid" "$ifc"
   echo "$ifc is now the main WiFi for this network. Other connections stay as backup."
 }
 
