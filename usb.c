@@ -215,7 +215,9 @@ static void r92su_tx_schedule(struct r92su *r92su)
 	usb_anchor_urb(urb, &r92su->tx_submitted);
 	err = usb_submit_urb(urb, GFP_ATOMIC);
 	if (err) {
-		WARN_ONCE(err, "can't handle urb submit error %d", err);
+		/* unplugging while sending is normal, not worth a backtrace */
+		WARN_ONCE(err != -ENODEV && err != -ESHUTDOWN,
+			  "can't handle urb submit error %d", err);
 
 		usb_unanchor_urb(urb);
 		r92su_mark_dead(r92su);
@@ -707,29 +709,16 @@ void r92su_usb_prepare_firmware(struct r92su *r92su)
 	dmem->usb_ep_num = r92su->ep_num;
 }
 
-#ifdef CONFIG_PM
-static int r92su_usb_suspend(struct usb_interface *intf,
-			     pm_message_t message)
-{
-	return 0;
-}
-
-static int r92su_usb_resume(struct usb_interface *intf)
-{
-	return 0;
-}
-#endif /* CONFIG_PM */
-
+/* No .suspend/.resume on purpose: the chip loses its firmware and connection
+ * in system sleep, and the old empty callbacks did nothing to restore them.
+ * Without them the USB core unbinds the driver before sleep and probes it
+ * again on wake, so the next open starts from scratch.
+ */
 static struct usb_driver r92su_driver = {
 	.name		= R92SU_DRVNAME,
 	.id_table	= r92su_usb_product_ids,
 	.probe		= r92su_usb_probe,
 	.disconnect	= r92su_usb_disconnect,
-
-#ifdef CONFIG_PM
-	.suspend	= r92su_usb_suspend,
-	.resume		= r92su_usb_resume,
-#endif /* CONFIG_PM */
 
 	.soft_unbind = 1,
 	.disable_hub_initiated_lpm = 1,

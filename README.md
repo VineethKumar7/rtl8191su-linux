@@ -30,6 +30,20 @@ Then pick your network in the WiFi menu. To undo it: `sudo ./install.sh remove`.
 On Debian the firmware package is called `firmware-realtek`. With Secure Boot
 on, read the note under "Install with DKMS" below first.
 
+## Make it the main WiFi
+
+For a laptop whose built-in WiFi is unreliable (needs NetworkManager). Connect
+the adapter to your network once, then:
+
+```sh
+sudo ./install.sh main        # undo: sudo ./install.sh main off
+```
+
+Traffic then uses the adapter whenever it is connected, and the built-in WiFi
+stays as backup. It also sets `arp_ignore`/`arp_announce`: with two WiFi devices
+on one network, either one can answer for the other's address, which looks like
+packet loss on the adapter.
+
 ## Tested here
 
 One iBall Baton 300M (`0bda:8172`) on Ubuntu, kernel 7.0.0-44, x86_64, 2026-12-22:
@@ -43,7 +57,8 @@ One iBall Baton 300M (`0bda:8172`) on Ubuntu, kernel 7.0.0-44, x86_64, 2026-12-2
 | Download | **7 Mbit/s** (built-in 5 GHz WiFi: 65 Mbit/s) |
 
 Speeds are from a single short run. The slow download is not explained yet.
-**Not tested:** WPA3, long runs, sleep/wake. There is no hotspot (AP) mode.
+**Not tested:** WPA3, long runs. Version 0.2 reloads the driver around system
+sleep; that is not tested on hardware yet. There is no hotspot (AP) mode.
 
 ## If something goes wrong
 

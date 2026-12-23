@@ -1455,7 +1455,7 @@ static int r92su_open(struct net_device *ndev)
 {
 	struct r92su *r92su = ndev->ml_priv;
 	const char *step = NULL;
-	int err = -EAGAIN;
+	int err = -EAGAIN, tries;
 
 	if (!is_valid_ether_addr(ndev->dev_addr))
 		return -EADDRNOTAVAIL;
@@ -1483,13 +1483,23 @@ static int r92su_open(struct net_device *ndev)
 		goto out;
 	}
 
-	step = "power-on";
-	err = r92su_hw_early_mac_setup(r92su);
-	if (err)
-		goto out;
+	/* If the adapter kept its power since the last use (replug without a
+	 * power cycle, system sleep), the first upload can fail. Power it on
+	 * again and retry.
+	 */
+	for (tries = 0; tries < 3; tries++) {
+		step = "power-on";
+		err = r92su_hw_early_mac_setup(r92su);
+		if (err)
+			goto out;
 
-	step = "firmware upload";
-	err = r92su_upload_firmware(r92su);
+		step = "firmware upload";
+		err = r92su_upload_firmware(r92su);
+		if (!err || !r92su_is_stopped(r92su))
+			break;
+		R92SU_INFO(r92su, "firmware upload failed (%d), try %d of 3\n",
+			   err, tries + 1);
+	}
 	if (err)
 		goto out;
 
